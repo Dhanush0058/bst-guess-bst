@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Guess The Number — BST (Dark Neon)</title>
+
+<style>
+  :root{
+    --bg:#071025;
+    --panel:#071428;
+    --muted:#98a8bf;
+    --accent:#38bdf8;
+    --neon:#7c3aed;
+    --good:#10b981;
+    --danger:#ef4444;
+    --glass: rgba(255,255,255,0.03);
+  }
+
+  body{
+    margin:0;
+    font-family:Inter,Arial;
+    background:
+      radial-gradient(1200px 600px at 10% 10%, rgba(56,189,248,0.04), transparent 8%),
+      radial-gradient(900px 500px at 90% 80%, rgba(124,58,237,0.04), transparent 10%),
+      var(--bg);
+    color:#e6eef6;
+  }
+
+  .wrap{
+    max-width:900px;
+    margin:30px auto;
+    padding:20px;
+  }
+
+  header{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    margin-bottom:18px;
+  }
+  .logo{
+    width:60px;height:60px;border-radius:12px;
+    background:linear-gradient(135deg,var(--accent),var(--neon));
+    display:flex;align-items:center;justify-content:center;
+    font-weight:900;color:#021526;
+  }
+
+  h1{margin:0;font-size:22px;}
+
+  .card{
+    background:rgba(255,255,255,0.02);
+    padding:20px;
+    border-radius:12px;
+    box-shadow:0 8px 30px rgba(2,6,23,0.6);
+    border:1px solid rgba(255,255,255,0.03);
+  }
+
+  input{
+    width:140px;padding:10px;
+    border-radius:10px;
+    border:1px solid rgba(255,255,255,0.05);
+    background:rgba(255,255,255,0.04);
+    color:#e6eef6;font-weight:600;
+  }
+
+  button{
+    padding:10px 14px;border-radius:10px;
+    border:none;font-weight:700;cursor:pointer;
+    background:linear-gradient(180deg,var(--accent),#0ea5e9);
+    color:#012;
+  }
+
+  #console{
+    margin-top:20px;
+    background:#010b18;
+    padding:16px;
+    border-radius:10px;
+    height:300px;
+    overflow:auto;
+    border:1px solid rgba(255,255,255,0.04);
+    font-family:monospace;
+    font-size:15px;
+  }
+
+  .good{ color:var(--good); font-weight:700; }
+  .bad{ color:var(--danger); font-weight:700; }
+  .dir{ color:var(--muted); }
+
+</style>
+</head>
+
+<body>
+<div class="wrap">
+
+<header>
+  <div class="logo">BST</div>
+  <div>
+    <h1>Guess The Number — BST Game</h1>
+    <p style="color:var(--muted)">Computer picks a hidden number (1–100). You guess. Response follows BST logic.</p>
+  </div>
+</header>
+
+<div class="card">
+  <div style="display:flex; gap:10px;">
+    <input id="guessInput" type="number" placeholder="1 - 100"/>
+    <button id="guessBtn">GUESS</button>
+    <button id="resetBtn" style="background:transparent;border:1px solid #333;color:var(--muted)">RESET</button>
+  </div>
+
+  <p style="margin-top:10px;color:var(--muted)">Attempts: <span id="attempts" style="color:var(--accent);font-weight:700">0</span></p>
+
+  <div id="console"></div>
+</div>
+
+<script>
+// ------- Balanced BST class (internal only) --------
+class Node {
+  constructor(data) {
+    this.data = data;
+    this.left = null;
+    this.right = null;
+  }
+}
+
+// build balanced BST from sorted array
+function buildBalanced(arr, start, end) {
+  if (start > end) return null;
+  let mid = Math.floor((start + end) / 2);
+  let root = new Node(arr[mid]);
+  root.left = buildBalanced(arr, start, mid - 1);
+  root.right = buildBalanced(arr, mid + 1, end);
+  return root;
+}
+
+// build BST from 1–100
+let arr = [];
+for (let i = 1; i <= 100; i++) arr.push(i);
+let root = buildBalanced(arr, 0, arr.length - 1);
+
+// -------- Game state --------
+let hiddenTarget = null;
+let attempts = 0;
+
+const consoleEl = document.getElementById("console");
+const attemptsEl = document.getElementById("attempts");
+const guessInput = document.getElementById("guessInput");
+const guessBtn = document.getElementById("guessBtn");
+const resetBtn = document.getElementById("resetBtn");
+
+function resetGame() {
+  hiddenTarget = Math.floor(Math.random() * 100) + 1;
+  attempts = 0;
+  attemptsEl.textContent = attempts;
+  consoleEl.innerHTML = "";
+  guessInput.disabled = false;
+  guessBtn.disabled = false;
+  guessInput.value = "";
+  guessInput.focus();
+
+  log("New game started. Guess between 1 and 100.\n", "dir");
+}
+
+// -------- Logging helpers --------
+function log(msg, type){
+  let cls = "";
+  if(type==="good") cls="good";
+  if(type==="bad") cls="bad";
+  if(type==="dir") cls="dir";
+  consoleEl.innerHTML += `<div class="${cls}">${msg}</div>`;
+  consoleEl.scrollTop = consoleEl.scrollHeight;
+}
+
+// -------- Simplified BST-based result logic --------
+// (No node checking printed — only final LEFT/RIGHT)
+function checkGuess(value){
+  if(value === hiddenTarget){
+    log("🎉 Correct!", "good");
+    return "correct";
+  }
+  if(value < hiddenTarget){
+    log("Too LOW → go RIGHT", "dir");
+    return "low";
+  }
+  if(value > hiddenTarget){
+    log("Too HIGH → go LEFT", "dir");
+    return "high";
+  }
+}
+
+// -------- Guess event --------
+guessBtn.onclick = () => {
+  const val = parseInt(guessInput.value);
+  if(!val || val < 1 || val > 100){
+    log("Enter a valid number 1–100", "bad");
+    return;
+  }
+
+  attempts++;
+  attemptsEl.textContent = attempts;
+
+  let result = checkGuess(val);
+
+  if(result === "correct"){
+    guessInput.disabled = true;
+    guessBtn.disabled = true;
+  }
+
+  guessInput.value = "";
+  guessInput.focus();
+};
+
+resetBtn.onclick = resetGame;
+
+// start game on load
+resetGame();
+
+</script>
+</body>
+</html>
